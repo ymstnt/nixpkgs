@@ -1,57 +1,288 @@
 {
   lib,
-  buildNpmPackage,
+  stdenv,
+  autoPatchelfHook,
+  rustPlatform,
+  fetchFromGitHub,
   fetchFromGitLab,
   makeDesktopItem,
   copyDesktopItems,
-  makeWrapper,
-  electron,
-  rsync,
+  wrapGAppsHook3,
+  pkg-config,
+  clang,
+  lld,
+  meson,
+  ninja,
+  nasm,
+  flex,
+  bison,
+  cmake,
+  perl,
+  git,
+  python3,
+  glib,
+  glib-networking,
+  openssl,
+  libGL,
+  libxkbcommon,
+  libx11,
+  libxcursor,
+  libxi,
+  libxrandr,
+  libxcb,
+  wayland,
+  vulkan-loader,
+  vulkan-headers,
+  shaderc,
+  fontconfig,
+  freetype,
+  alsa-lib,
+  libpulseaudio,
+  pipewire,
+  libnice,
+  libsoup_3,
+  libgudev,
+  libva,
+  libass,
+  srt,
+  srtp,
+  wavpack,
+  libogg,
+  libvorbis,
+  libtheora,
+  opus,
+  flac,
+  libheif,
+  orc,
+  zlib,
+  libxml2,
+  usrsctp,
+  pcre2,
+  libffi,
+  util-linux,
+  libselinux,
+  libsepol,
+  gnutls,
+  gupnp-igd,
+  sqlite,
+  libpsl,
+  brotli,
+  nghttp2,
+  nettle,
+  libtasn1,
+  libidn2,
+  libunistring,
+  gmp,
+  p11-kit,
+  udev,
+  libdrm,
+  libthai,
+  libdatrie,
+  graphite2,
+  libxdmcp,
+  libepoxy,
+  libxtst,
+  dav1d,
 }:
 
-buildNpmPackage rec {
-  pname = "fcast-receiver";
-  version = "2.2.1";
+let
+  opusForFcast =
+    if lib.hasInfix "PACKAGE_VERSION" (opus.postPatch or "") then
+      opus
+    else
+      opus.overrideAttrs (old: {
+        postPatch = (old.postPatch or "") + ''
+          echo 'PACKAGE_VERSION="${old.version}"' > package_version
+        '';
+      });
+in
 
-  src = fetchFromGitLab {
-    domain = "gitlab.futo.org";
-    owner = "videostreaming";
+rustPlatform.buildRustPackage (finalAttrs: {
+  pname = "fcast-receiver";
+  version = "3.0.4";
+
+  src = fetchFromGitHub {
+    owner = "futo-org";
     repo = "fcast";
-    rev = "520907fbb8e3103d7eab9d925e572a966f4e74f3";
-    hash = "sha256-5ERnlX4Jw6kv0BSNNA2mnJCYoIQJDuUrZVoKIYuWBYA=";
+    tag = "desktop-receiver-${finalAttrs.version}";
+    fetchSubmodules = true;
+    hash = "sha256-LLCrv47ZU2yAKVm5oa/6pDb3UmHEK0GPPByB9K71vgM=";
   };
 
-  sourceRoot = "${src.name}/receivers/electron";
+  doCheck = false;
 
-  makeCacheWritable = true;
+  cargoHash = "sha256-mI7Io8emoxs9B54AJGSmf5+2UoTaZ3s5prGu3e+zmgY=";
+  buildAndTestSubdir = "receivers/desktop";
 
-  npmDepsHash = "sha256-EgNpKOjpv7QMsmcVGEpU81UIi/z4vA1S8xXmespx6Ew=";
+  gstSrc = fetchFromGitLab {
+    domain = "gitlab.futo.org";
+    owner = "fcast";
+    repo = "gstreamer";
+    rev = "eca31bb1c6665f327bdc7e235d2e90c97115311c";
+    hash = "sha256-6+xmGUkSAbJHpNw3GJcmRYQ/YMQhhJjzHvyVZCmWHRs=";
+  };
 
-  env.ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
+  ffmpegSrc = fetchFromGitLab {
+    domain = "gitlab.freedesktop.org";
+    owner = "gstreamer/meson-ports";
+    repo = "ffmpeg";
+    rev = "cde7209117ec2be9da087b9e5f96d48450fdecd2";
+    hash = "sha256-1S+QMj3BeYFRtsUZPkqXJmxGICP9mz0TFALUaHNpqT4=";
+  };
+
+  nativeBuildInputs = [
+    autoPatchelfHook
+    pkg-config
+    clang
+    lld
+    meson
+    ninja
+    nasm
+    flex
+    bison
+    cmake
+    perl
+    git
+    (python3.withPackages (ps: [
+      ps.jinja2
+      ps.mako
+      ps.setuptools
+    ]))
+    rustPlatform.bindgenHook
+    copyDesktopItems
+    wrapGAppsHook3
+  ];
+
+  buildInputs = [
+    stdenv.cc.cc.lib
+    glib
+    glib-networking
+    openssl
+    libGL
+    libxkbcommon
+    libx11
+    libxcursor
+    libxi
+    libxrandr
+    libxcb
+    wayland
+    vulkan-loader
+    vulkan-headers
+    shaderc
+    fontconfig
+    freetype
+    alsa-lib
+    libpulseaudio
+    pipewire
+    libnice
+    libsoup_3
+    libgudev
+    libva
+    libass
+    srt
+    srtp
+    wavpack
+    libogg
+    libvorbis
+    libtheora
+    opusForFcast
+    flac
+    libheif
+    orc
+    zlib
+    libxml2
+    usrsctp
+    # gstreamer-src queries pkg-config --static, including the private
+    # dependencies of the system libraries it links dynamically.
+    pcre2
+    libffi
+    util-linux
+    libselinux
+    libsepol
+    gnutls
+    gupnp-igd
+    sqlite
+    libpsl
+    brotli
+    nghttp2
+    nettle
+    libtasn1
+    libidn2
+    libunistring
+    gmp
+    p11-kit
+    udev
+    libdrm
+    libthai
+    libdatrie
+    graphite2
+    libxdmcp
+    libepoxy
+    libxtst
+    dav1d
+  ];
+
+  dontUseMesonConfigure = true;
+  dontUseCmakeConfigure = true;
+  dontUseNinjaBuild = true;
+  dontUseNinjaCheck = true;
+  dontUseNinjaInstall = true;
+  env.GSTREAMER_SRC_OFFLINE = "1";
+
+  postPatch = ''
+    substituteInPlace .cargo/config.toml --replace-fail 'link-arg=--ld-path=wild' 'link-arg=-fuse-ld=lld'
+  '';
+
+  preBuild = ''
+    cp -r ${finalAttrs.gstSrc} gst-source
+    chmod -R u+w gst-source
+    cp -r ${finalAttrs.ffmpegSrc} gst-source/subprojects/FFmpeg
+    chmod -R u+w gst-source/subprojects/FFmpeg
+    patchShebangs gst-source crates/libplacebo-sys/libplacebo
+    export GSTREAMER_SRC_SOURCE="$PWD/gst-source"
+    export GSTREAMER_SRC_JOBS="$NIX_BUILD_CORES"
+  '';
 
   desktopItems = [
     (makeDesktopItem {
-      name = "fcast-receiver";
+      name = "org.fcast.Receiver";
       desktopName = "FCast Receiver";
       genericName = "Media Streaming Receiver";
       exec = "fcast-receiver";
       icon = "fcast-receiver";
-      comment = "FCast Receiver, an open-source media streaming receiver";
+      comment = "Receive audio and video streams using FCast";
+      categories = [
+        "AudioVideo"
+        "Player"
+      ];
     })
   ];
 
-  nativeBuildInputs = [
-    copyDesktopItems
-    makeWrapper
-    rsync
-  ];
-
   postInstall = ''
-    install -Dm644 assets/icons/app/icon.png $out/share/icons/hicolor/512x512/apps/fcast-receiver.png
-    ln -s $out/lib/node_modules/fcast-receiver/package.json $out/lib/node_modules/fcast-receiver/dist/package.json
+    mv $out/bin/desktop-receiver $out/bin/fcast-receiver
+    for size in 128 256 512; do
+      install -Dm644 receivers/extra/icon$size.png \
+        $out/share/icons/hicolor/''${size}x$size/apps/fcast-receiver.png
+    done
+  '';
 
-    makeWrapper ${electron}/bin/electron $out/bin/fcast-receiver \
-      --add-flags $out/lib/node_modules/fcast-receiver/dist/bundle.js
+  preFixup = ''
+    gappsWrapperArgs+=(
+      --prefix LD_LIBRARY_PATH : ${
+        lib.makeLibraryPath [
+          libGL
+          libxkbcommon
+          libx11
+          libxcursor
+          libxi
+          libxrandr
+          libxcb
+          fontconfig
+          wayland
+          vulkan-loader
+        ]
+      }
+    )
   '';
 
   meta = {
@@ -60,9 +291,9 @@ buildNpmPackage rec {
       FCast Receiver is a receiver for an open-source media streaming protocol, FCast, an alternative to Chromecast and AirPlay.
     '';
     homepage = "https://fcast.org/";
-    license = lib.licenses.gpl3;
+    license = lib.licenses.gpl3Only;
     maintainers = with lib.maintainers; [ ymstnt ];
     mainProgram = "fcast-receiver";
     platforms = lib.platforms.linux;
   };
-}
+})
